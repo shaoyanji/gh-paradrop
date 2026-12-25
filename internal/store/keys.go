@@ -14,10 +14,14 @@ import (
 )
 
 const (
-	// KeysRepo holds keys.json (the AES key + payload index).
-	KeysRepo = "paradrop-keys"
-	// EncRepo holds the encrypted chunks as release assets.
-	EncRepo = "paradrop-encrypted"
+	// KeysRepoDefault is the private repo that holds keys.json (the AES key +
+	// payload index). It is named gh-paradrop-* so it never collides with the
+	// paradrop.net app's paradrop-keys repo. Override with PARADROP_KEYS_REPO or
+	// --keys-repo.
+	KeysRepoDefault = "gh-paradrop-keys"
+	// EncRepoDefault is the private repo that holds the encrypted chunks as
+	// release assets. Override with PARADROP_ENC_REPO or --enc-repo.
+	EncRepoDefault = "gh-paradrop-encrypted"
 	// KeysPath is the path of the index document inside KeysRepo.
 	KeysPath = "keys.json"
 	// KeysVersion is the schema version written to keys.json.

@@ -5,7 +5,7 @@ chunked locally, stored as release assets in a private repository you own.
 
 ```bash
 gh extension install shaoyanji/gh-paradrop
-gh paradrop init --create            # create paradrop-keys + paradrop-encrypted (private)
+gh paradrop init --create            # create gh-paradrop-keys + gh-paradrop-encrypted (private)
 gh paradrop push ./big.iso           # AES-256-GCM encrypt, chunk, upload
 gh paradrop ls                       # list payloads (--json for scripts)
 gh paradrop inspect <id>             # chunk layout, sizes, hashes
@@ -25,9 +25,9 @@ gh paradrop rm <id> --yes            # delete the release and its index entry
   as its own release asset (`<id>-0000.pdp`, …) in a per-payload release, so a
   large file is never one giant asset.
 - **Where things go.**
-  - `paradrop-encrypted` (private): one prerelease per payload, tag = payload id
+  - `gh-paradrop-encrypted` (private): one prerelease per payload, tag = payload id
     (`pd-YYYYMMDD-xxxxxx`), assets = encrypted chunks.
-  - `paradrop-keys` (private): `keys.json` — the base64 AES-256 key plus one index
+  - `gh-paradrop-keys` (private): `keys.json` — the base64 AES-256 key plus one index
     entry per payload (name, size, sha256, chunk size, per-chunk metadata, release
     id, created-at). Reads/writes go through the GitHub Contents API with
     SHA-based optimistic locking: a 409 Conflict re-reads, re-applies the change
@@ -40,6 +40,13 @@ gh paradrop rm <id> --yes            # delete the release and its index entry
   stream from the release-asset API with `Accept: application/octet-stream`.
 
 Nothing is uploaded in plaintext and the key never leaves `keys.json`.
+
+**Repository names.** The two private repositories default to `gh-paradrop-keys`
+and `gh-paradrop-encrypted` — deliberately *not* the `paradrop-keys` /
+`paradrop-encrypted` names the paradrop.net GitHub App uses. Override them with
+`--keys-repo <name>` / `--enc-repo <name>` (persistent flags) or the environment
+variables `PARADROP_KEYS_REPO` / `PARADROP_ENC_REPO`; the flag wins over the env
+var, and the `gh-paradrop-*` default applies when neither is set.
 
 ## Commands
 

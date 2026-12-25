@@ -24,7 +24,7 @@ func init() {
 				return err
 			}
 			if dryRun {
-				for _, name := range []string{store.KeysRepo, store.EncRepo} {
+				for _, name := range []string{st.KeysRepo, st.EncRepo} {
 					ok, err := st.RepoExists(name)
 					if err != nil {
 						return err
@@ -73,11 +73,11 @@ func init() {
 				return err
 			}
 			fmt.Fprintf(w, "paradrop ready: keys=%s/%s encrypted=%s/%s payloads=%d\n",
-				st.Owner, store.KeysRepo, st.Owner, store.EncRepo, len(keys.Files))
+				st.Owner, st.KeysRepo, st.Owner, st.EncRepo, len(keys.Files))
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&create, "create", false, "create the private "+store.KeysRepo+" / "+store.EncRepo+" repositories if missing")
+	c.Flags().BoolVar(&create, "create", false, "create the private "+store.KeysRepoDefault+" / "+store.EncRepoDefault+" repositories if missing")
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "print the plan without touching GitHub")
 	rootCmd.AddCommand(c)
 }

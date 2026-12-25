@@ -34,7 +34,7 @@ func init() {
 			}
 			if dryRun {
 				guard.DryRun(w, "would delete release %s (id %d) with %d asset(s) from %s/%s and drop %s from keys.json",
-					entry.ReleaseTag, entry.ReleaseID, len(entry.Chunks), st.Owner, store.EncRepo, entry.ID)
+					entry.ReleaseTag, entry.ReleaseID, len(entry.Chunks), st.Owner, st.EncRepo, entry.ID)
 				return nil
 			}
 			if err := st.DeleteRelease(entry.ReleaseID); err != nil {

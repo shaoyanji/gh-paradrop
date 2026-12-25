@@ -38,7 +38,7 @@ func init() {
 			chunks := crypto.ChunkRanges(fi.Size(), chunkSize)
 			if dryRun {
 				guard.DryRun(w, "would encrypt %s (%s) locally with AES-256-GCM into %d chunk(s) of %s, upload each as a release asset in %s/%s, and index it in keys.json",
-					path, guard.HumanSize(fi.Size()), len(chunks), guard.HumanSize(chunkSize), "<owner>", store.EncRepo)
+					path, guard.HumanSize(fi.Size()), len(chunks), guard.HumanSize(chunkSize), "<owner>", encRepoName())
 				for _, r := range chunks {
 					guard.DryRun(w, "chunk %d: bytes %d..%d (%s)", r.Index, r.Offset, r.Offset+r.Length-1, guard.HumanSize(r.Length))
 				}
@@ -51,7 +51,7 @@ func init() {
 			}
 			keys, _, err := st.ReadKeys()
 			if errors.Is(err, store.ErrNotFound) {
-				return fmt.Errorf("keys.json is missing in %s/%s — run `gh paradrop init --create` first", st.Owner, store.KeysRepo)
+				return fmt.Errorf("keys.json is missing in %s/%s — run `gh paradrop init --create` first", st.Owner, st.KeysRepo)
 			}
 			if err != nil {
 				return err

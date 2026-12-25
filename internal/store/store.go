@@ -26,6 +26,8 @@ import (
 // current gh auth token and the authenticated for github.com).
 type Options struct {
 	Owner      string
+	KeysRepo   string
+	EncRepo    string
 	Out        io.Writer
 	REST       *api.RESTClient
 	HTTP       *http.Client
@@ -36,6 +38,8 @@ type Options struct {
 // Client is the GitHub-facing half of paradrop.
 type Client struct {
 	Owner      string
+	KeysRepo   string
+	EncRepo    string
 	Out        io.Writer
 	REST       *api.RESTClient
 	HTTP       *http.Client
@@ -48,6 +52,8 @@ type Client struct {
 func New(opts Options) (*Client, error) {
 	c := &Client{
 		Owner:      opts.Owner,
+		KeysRepo:   firstNonEmpty(opts.KeysRepo, os.Getenv("PARADROP_KEYS_REPO"), KeysRepoDefault),
+		EncRepo:    firstNonEmpty(opts.EncRepo, os.Getenv("PARADROP_ENC_REPO"), EncRepoDefault),
 		Out:        opts.Out,
 		REST:       opts.REST,
 		HTTP:       opts.HTTP,
@@ -91,6 +97,15 @@ func New(opts Options) (*Client, error) {
 		c.Owner = u.Login
 	}
 	return c, nil
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func (c *Client) repoPath(repo, rest string) string {
@@ -152,8 +167,8 @@ func (c *Client) createRepo(name, desc string) error {
 // (private, with an initial README commit) when create is true.
 func (c *Client) EnsureRepos(create bool) (created []string, err error) {
 	for _, r := range []struct{ name, desc string }{
-		{KeysRepo, "paradrop: AES-256-GCM key + payload index (private)"},
-		{EncRepo, "paradrop: encrypted chunk release assets (private)"},
+		{c.KeysRepo, "gh-paradrop: AES-256-GCM key + payload index (private)"},
+		{c.EncRepo, "gh-paradrop: encrypted chunk release assets (private)"},
 	} {
 		ok, err := c.RepoExists(r.name)
 		if err != nil {
@@ -182,7 +197,7 @@ type contentsResp struct {
 // ReadKeys loads keys.json and its blob SHA (the optimistic-lock token).
 func (c *Client) ReadKeys() (*Keys, string, error) {
 	var cr contentsResp
-	if err := c.REST.Get(c.repoPath(KeysRepo, "contents/"+KeysPath), &cr); err != nil {
+	if err := c.REST.Get(c.repoPath(c.KeysRepo, "contents/"+KeysPath), &cr); err != nil {
 		if isHTTPStatus(err, 404) {
 			return nil, "", ErrNotFound
 		}
@@ -206,16 +221,15 @@ func (c *Client) CreateKeys(k *Keys) error {
 		return err
 	}
 	payload := map[string]any{
-		"message": "paradrop: initialize keys.json",
+		"message": "gh-paradrop: initialize keys.json",
 		"content": base64.StdEncoding.EncodeToString(body),
-		"branch":  "main",
 	}
 	b, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
 	var out map[string]any
-	err = c.REST.Put(c.repoPath(KeysRepo, "contents/"+KeysPath), bytes.NewReader(b), &out)
+	err = c.REST.Put(c.repoPath(c.KeysRepo, "contents/"+KeysPath), bytes.NewReader(b), &out)
 	if isConflict(err) {
 		return nil // another init won the race; callers re-read
 	}
@@ -239,17 +253,16 @@ func (c *Client) UpdateKeys(fn func(*Keys) error) error {
 			return err
 		}
 		payload := map[string]any{
-			"message": "paradrop: update keys.json",
+			"message": "gh-paradrop: update keys.json",
 			"content": base64.StdEncoding.EncodeToString(body),
 			"sha":     sha,
-			"branch":  "main",
 		}
 		b, err := json.Marshal(payload)
 		if err != nil {
 			return err
 		}
 		var out map[string]any
-		err = c.REST.Put(c.repoPath(KeysRepo, "contents/"+KeysPath), bytes.NewReader(b), &out)
+		err = c.REST.Put(c.repoPath(c.KeysRepo, "contents/"+KeysPath), bytes.NewReader(b), &out)
 		if err == nil {
 			return nil
 		}
@@ -292,7 +305,7 @@ func (c *Client) CreateRelease(tag, title, body string) (*Release, error) {
 		return nil, err
 	}
 	var rel Release
-	if err := c.REST.Post(c.repoPath(EncRepo, "releases"), bytes.NewReader(b), &rel); err != nil {
+	if err := c.REST.Post(c.repoPath(c.EncRepo, "releases"), bytes.NewReader(b), &rel); err != nil {
 		return nil, err
 	}
 	return &rel, nil
@@ -301,7 +314,7 @@ func (c *Client) CreateRelease(tag, title, body string) (*Release, error) {
 // GetRelease fetches a release (with its assets) by tag.
 func (c *Client) GetRelease(tag string) (*Release, error) {
 	var rel Release
-	if err := c.REST.Get(c.repoPath(EncRepo, "releases/tags/"+url.PathEscape(tag)), &rel); err != nil {
+	if err := c.REST.Get(c.repoPath(c.EncRepo, "releases/tags/"+url.PathEscape(tag)), &rel); err != nil {
 		if isHTTPStatus(err, 404) {
 			return nil, fmt.Errorf("release %s: %w", tag, ErrNotFound)
 		}
@@ -312,7 +325,7 @@ func (c *Client) GetRelease(tag string) (*Release, error) {
 
 // DeleteRelease removes a release (and its assets); a missing release is fine.
 func (c *Client) DeleteRelease(id int64) error {
-	if err := c.REST.Delete(fmt.Sprintf("repos/%s/%s/releases/%d", c.Owner, EncRepo, id), nil); err != nil {
+	if err := c.REST.Delete(fmt.Sprintf("repos/%s/%s/releases/%d", c.Owner, c.EncRepo, id), nil); err != nil {
 		if isHTTPStatus(err, 404) {
 			return nil
 		}
@@ -364,7 +377,7 @@ func (c *Client) UploadAsset(rel *Release, name, path string) (Asset, error) {
 
 // OpenAsset opens a release asset for streaming download. The caller closes it.
 func (c *Client) OpenAsset(id int64) (io.ReadCloser, error) {
-	u := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/assets/%d", c.Owner, EncRepo, id)
+	u := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/assets/%d", c.Owner, c.EncRepo, id)
 	req, err := http.NewRequest(http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err

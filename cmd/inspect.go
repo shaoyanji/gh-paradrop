@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shaoyanji/gh-paradrop/internal/guard"
-	"github.com/shaoyanji/gh-paradrop/internal/store"
 )
 
 func init() {
@@ -42,7 +41,7 @@ func init() {
 			fmt.Fprintf(w, "chunk size %s (%d bytes)\n", guard.HumanSize(entry.ChunkSize), entry.ChunkSize)
 			fmt.Fprintf(w, "chunks     %d\n", len(entry.Chunks))
 			fmt.Fprintf(w, "created    %s\n", entry.CreatedAt)
-			fmt.Fprintf(w, "release    %s (id %d) in %s/%s\n", entry.ReleaseTag, entry.ReleaseID, st.Owner, store.EncRepo)
+			fmt.Fprintf(w, "release    %s (id %d) in %s/%s\n", entry.ReleaseTag, entry.ReleaseID, st.Owner, st.EncRepo)
 			for _, cm := range entry.Chunks {
 				fmt.Fprintf(w, "  chunk %d  asset=%s  plain=%s  cipher=%s  segments=%d  sha256=%s\n",
 					cm.Index, cm.Asset, guard.HumanSize(cm.PlainSize), guard.HumanSize(cm.CipherSize), cm.Segments, cm.PlainSHA256)
